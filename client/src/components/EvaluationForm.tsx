@@ -3,27 +3,54 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ThumbsUp, ThumbsDown } from "lucide-react";
 import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
 
 export default function EvaluationForm() {
   const [isUseful, setIsUseful] = useState<boolean | null>(null);
   const [feedback, setFeedback] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const submitMutation = useMutation({
+    mutationFn: async (data: { isUseful: boolean; feedback: string }) => {
+      const response = await fetch('/api/evaluations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!response.ok) throw new Error('Failed to submit');
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/evaluations'] });
+      setIsUseful(null);
+      setFeedback("");
+      toast({
+        title: "제출 완료",
+        description: "소중한 의견 감사합니다!",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "제출 실패",
+        description: "다시 시도해주세요",
+        variant: "destructive",
+      });
+    },
+  });
 
   const handleSubmit = async () => {
     if (isUseful === null) {
-      console.log('Please select useful or not useful');
+      toast({
+        title: "평가 선택 필요",
+        description: "유용해요 또는 유용하지 않아요를 선택해주세요",
+        variant: "destructive",
+      });
       return;
     }
 
-    setIsSubmitting(true);
-    console.log('Submitting evaluation:', { isUseful, feedback });
-    
-    setTimeout(() => {
-      setIsSubmitting(false);
-      setIsUseful(null);
-      setFeedback("");
-      console.log('Evaluation submitted successfully');
-    }, 1000);
+    submitMutation.mutate({ isUseful, feedback });
   };
 
   return (
@@ -82,10 +109,10 @@ export default function EvaluationForm() {
             className="w-full"
             size="lg"
             onClick={handleSubmit}
-            disabled={isUseful === null || isSubmitting}
+            disabled={isUseful === null || submitMutation.isPending}
             data-testid="button-submit-evaluation"
           >
-            {isSubmitting ? "제출 중..." : "평가 제출하기"}
+            {submitMutation.isPending ? "제출 중..." : "평가 제출하기"}
           </Button>
         </div>
       </div>
