@@ -1,39 +1,43 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import AdminLogin from "@/components/AdminLogin";
 import AdminDashboard from "@/components/AdminDashboard";
+
+interface Evaluation {
+  id: number;
+  isUseful: boolean;
+  feedback: string;
+  createdAt: string;
+}
 
 export default function Admin() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
-  //todo: remove mock functionality - evaluations will come from API
-  const mockEvaluations = [
-    {
-      id: 1,
-      isUseful: true,
-      feedback: "사진이 너무 유용했어요! 실제로 어떤 옷을 입어야 할지 감이 왔습니다.",
-      createdAt: new Date().toISOString()
+  const { data: evaluations = [], isLoading } = useQuery<Evaluation[]>({
+    queryKey: ['/api/evaluations'],
+    queryFn: async () => {
+      const response = await fetch('/api/evaluations');
+      if (!response.ok) throw new Error('Failed to fetch evaluations');
+      return response.json();
     },
-    {
-      id: 2,
-      isUseful: false,
-      feedback: "더 많은 나라를 추가해주세요",
-      createdAt: new Date(Date.now() - 3600000).toISOString()
-    },
-    {
-      id: 3,
-      isUseful: true,
-      feedback: "",
-      createdAt: new Date(Date.now() - 7200000).toISOString()
-    },
-  ];
+    enabled: isLoggedIn,
+  });
 
   if (!isLoggedIn) {
     return <AdminLogin onLogin={() => setIsLoggedIn(true)} />;
   }
 
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="text-muted-foreground">로딩 중...</p>
+      </div>
+    );
+  }
+
   return (
     <AdminDashboard
-      evaluations={mockEvaluations}
+      evaluations={evaluations}
       onLogout={() => setIsLoggedIn(false)}
     />
   );
